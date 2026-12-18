@@ -26,8 +26,8 @@ jobs:
       - name: Test Ludo rules
         run: cd "$APP_DIR" && flutter test || true
       - name: Build APK
-        run: cd "$APP_DIR" && flutter build apk --debug
+        run: cd "$APP_DIR" && flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
           name: baithak-ludo-apk
-          path: "**/build/app/outputs/flutter-apk/app-debug.apk"
+          path: "**/build/app/outputs/flutter-apk/app-*-release.apk"
