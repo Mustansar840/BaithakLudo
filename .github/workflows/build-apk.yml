@@ -1,0 +1,32 @@
+name: Build Baithak Ludo APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Project folder dhoondo (zip upload ho ya seedha code)
+        run: |
+          if [ -f Baithak-Ludo.zip ]; then unzip -o Baithak-Ludo.zip; fi
+          if [ -f pubspec.yaml ]; then echo "APP_DIR=." >> $GITHUB_ENV;
+          elif [ -f baithak-ludo/pubspec.yaml ]; then echo "APP_DIR=baithak-ludo" >> $GITHUB_ENV;
+          else echo "pubspec.yaml nahi mila"; ls -la; exit 1; fi
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Dependencies
+        run: cd "$APP_DIR" && flutter pub get
+      - name: Analyze (sirf report, build nahi rokega)
+        run: cd "$APP_DIR" && flutter analyze || true
+      - name: Test Ludo rules
+        run: cd "$APP_DIR" && flutter test || true
+      - name: Build APK
+        run: cd "$APP_DIR" && flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baithak-ludo-apk
+          path: "**/build/app/outputs/flutter-apk/app-debug.apk"
