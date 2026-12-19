@@ -1,7 +1,7 @@
 name: baithak_ludo
 description: Baithak Ludo - multiplayer voice Ludo
 publish_to: none
-version: 3.1.0+10
+version: 3.2.0+11
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:
@@ -9,9 +9,8 @@ dependencies:
     sdk: flutter
   firebase_core: ^3.6.0
   firebase_auth: ^5.3.1
-  firebase_database: ^11.1.4
   cloud_firestore: ^5.4.4
-  cloud_functions: ^5.1.3
+  google_sign_in: ^6.2.1
   agora_rtc_engine: ^6.3.2
   permission_handler: ^11.3.1
   audioplayers: ^6.1.0
