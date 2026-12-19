@@ -45,11 +45,11 @@ class DefaultFirebaseOptions {
     appId: '%s',
     messagingSenderId: '%s',
     projectId: '%s',
-    databaseURL: '%s',
-    storageBucket: '%s',
-  );
+DBLINEBUCKETLINE  );
 }
-""" % (api_key, app_id, sender, project, db_url, bucket)
+""" % (api_key, app_id, sender, project)
+tpl = tpl.replace('DBLINE', ("    databaseURL: '%s',\n" % db_url) if db_url else '')
+tpl = tpl.replace('BUCKETLINE', ("    storageBucket: '%s',\n" % bucket) if bucket else '')
 
 open(dst, 'w').write(tpl)
 print('firebase_options.dart generated for project', project)
