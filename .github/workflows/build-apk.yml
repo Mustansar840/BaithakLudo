@@ -17,8 +17,6 @@ jobs:
       - name: Prepare project (Claude fresh code + legacy scaffolding from zip)
         run: |
           set -e
-          echo "=== Baithak-Ludo.zip contents (first 200) ==="
-          unzip -l Baithak-Ludo.zip | head -n 200 || true
           rm -rf _legacy && mkdir -p _legacy
           unzip -q -o Baithak-Ludo.zip -d _legacy || true
           LEGACY=$(dirname "$(find _legacy -name pubspec.yaml -print -quit)")
@@ -30,25 +28,23 @@ jobs:
             if [ -d "$LEGACY/ios" ]; then mkdir -p ios && cp -r "$LEGACY/ios/." ios/; fi
             if [ -f /tmp/ClaudeManifest.xml ]; then cp /tmp/ClaudeManifest.xml android/app/src/main/AndroidManifest.xml; fi
             if [ -f /tmp/ClaudeProguard.pro ]; then cp /tmp/ClaudeProguard.pro android/app/proguard-rules.pro; fi
-            if [ ! -f lib/firebase_options.dart ] && [ -f "$LEGACY/lib/firebase_options.dart" ]; then cp "$LEGACY/lib/firebase_options.dart" lib/; echo "firebase_options.dart copied from legacy zip"; fi
+            if [ ! -f lib/firebase_options.dart ] && [ -f "$LEGACY/lib/firebase_options.dart" ]; then cp "$LEGACY/lib/firebase_options.dart" lib/; fi
             if [ -d "$LEGACY/assets" ]; then mkdir -p assets && cp -rn "$LEGACY/assets/." assets/ || true; fi
             if [ -f "$LEGACY/analysis_options.yaml" ]; then cp -n "$LEGACY/analysis_options.yaml" . || true; fi
             if [ -f "$LEGACY/.metadata" ]; then cp -n "$LEGACY/.metadata" . || true; fi
           fi
           mkdir -p assets/sfx
           python3 tool/gen_firebase_options.py
-          echo "=== Root ===" && ls -la
-          echo "=== lib ===" && ls -la lib || true
-          echo "=== android/app ===" && ls -la android/app || true
-          if [ -f lib/firebase_options.dart ]; then echo "firebase_options.dart present"; else echo "WARNING: lib/firebase_options.dart missing"; fi
-          if [ -f android/app/google-services.json ]; then echo "google-services.json present"; else echo "WARNING: google-services.json missing"; fi
+          python3 tool/patch_android.py
+          grep -R "kotlin" android/settings.gradle android/build.gradle 2>/dev/null || true
+          ls -la lib android/app
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: '3.29.3'
       - name: Dependencies
         run: flutter pub get
-      - name: Analyze (report only, build nahi rokega)
+      - name: Analyze (report only)
         run: flutter analyze || true
       - name: Build APK
         run: flutter build apk --release --split-per-abi
