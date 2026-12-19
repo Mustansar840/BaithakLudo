@@ -1,5 +1,8 @@
 name: Publish v3.2 release
-on: workflow_dispatch
+on:
+  push:
+    branches: [claude-fresh-v3]
+    paths: ['.github/workflows/publish-v32.yml']
 permissions:
   contents: write
   actions: read
