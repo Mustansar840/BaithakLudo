@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "rooms": {
+      "$rid": {
+        ".read": "auth != null && data.child('players').hasChild(auth.uid)",
+        "presence": {
+          "$uid": { ".write": "auth != null && auth.uid === $uid" }
+        },
+        "chat": {
+          "$mid": {
+            ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && root.child('rooms').child($rid).child('players').hasChild(auth.uid)",
+            ".validate": "newData.hasChildren(['uid', 'text']) && newData.child('text').isString() && newData.child('text').val().length <= 200"
+          }
+        },
+        "seats": {
+          "$seat": {
+            "selfMuted": { ".write": "auth != null && data.parent().child('uid').val() === auth.uid" }
+          }
+        }
+      }
+    }
+  }
+}
