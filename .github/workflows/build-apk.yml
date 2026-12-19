@@ -36,6 +36,7 @@ jobs:
             if [ -f "$LEGACY/.metadata" ]; then cp -n "$LEGACY/.metadata" . || true; fi
           fi
           mkdir -p assets/sfx
+          python3 tool/gen_firebase_options.py
           echo "=== Root ===" && ls -la
           echo "=== lib ===" && ls -la lib || true
           echo "=== android/app ===" && ls -la android/app || true
