@@ -1,0 +1,9 @@
+<!-- ios/Runner/Info.plist mein <dict> ke andar ye keys add karo -->
+<key>NSMicrophoneUsageDescription</key>
+<string>Baithak Ludo mein doston se voice chat ke liye mic chahiye</string>
+<key>NSBluetoothAlwaysUsageDescription</key>
+<string>Bluetooth headset se voice chat ke liye</string>
+<key>UIBackgroundModes</key>
+<array>
+    <string>audio</string>
+</array>
