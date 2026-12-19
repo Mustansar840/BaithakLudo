@@ -4,13 +4,28 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'core.dart';
 
-Widget av(int a, double size, {Color? ring}) => Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: HSLColor.fromAHSL(1, (a * 30) % 360.0, .5, .38).toColor(), border: Border.all(color: ring ?? Colors.white54, width: 2)),
-      child: Text(kAvatars[a % kAvatars.length], style: TextStyle(fontSize: size * .55)),
-    );
+/// Person avatar: Gmail photo ho to photo, warna naam ka pehla harf / person icon.
+/// Emoji avatar khatam.
+Widget av(String? photo, String name, double size, {Color? ring}) {
+  final hasPhoto = photo != null && photo.isNotEmpty;
+  final initial = name.trim().isEmpty ? '' : name.trim()[0].toUpperCase();
+  return Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ring ?? Colors.white54, width: 2)),
+    child: CircleAvatar(
+      radius: size / 2,
+      backgroundColor: const Color(0xFF3A3468),
+      backgroundImage: hasPhoto ? NetworkImage(photo) : null,
+      onBackgroundImageError: hasPhoto ? (_, __) {} : null,
+      child: hasPhoto
+          ? null
+          : (initial.isNotEmpty
+              ? Text(initial, style: TextStyle(fontSize: size * .42, fontWeight: FontWeight.bold, color: Colors.white))
+              : Icon(Icons.person, size: size * .55, color: Colors.white)),
+    ),
+  );
+}
 
 class BoardPainter extends CustomPainter {
   const BoardPainter();

@@ -5,18 +5,12 @@
 // gaye hain taake board/voice/room_screen/main compile ho saken.
 import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Agora console se App ID yahan paste karo (agora.io -> Project -> App ID)
 const String kAgoraAppId = 'YOUR_AGORA_APP_ID';
 
-/// Firebase functions region (functions/index.js REGION se match kare)
-const String kFunctionsRegion = 'europe-west1';
-final FirebaseFunctions fns = FirebaseFunctions.instanceFor(region: kFunctionsRegion);
-
-const List<String> kAvatars = ['😎', '🦁', '🐯', '🦊', '🐼', '👑', '🔥', '⚡', '🎯', '🚀', '💎', '🌟'];
 
 const Color kGold = Color(0xFFFFC94D);
 const Color kGreen = Color(0xFF30A46C);

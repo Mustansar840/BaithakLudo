@@ -228,7 +228,7 @@ class _RSState extends State<RoomScreen> with SingleTickerProviderStateMixin {
     return Card(
       color: Colors.white10,
       child: ListTile(
-        leading: av((p['avatar'] as num?)?.toInt() ?? 0, 40, ring: col >= 0 ? kColors[col] : null),
+        leading: av(p['photo'] as String?, '${p['name'] ?? ''}', 40, ring: col >= 0 ? kColors[col] : null),
         title: Text('${p['name']}${id == room.me ? ' (tum)' : ''}${p['bot'] == true ? ' 🤖' : ''}'),
         subtitle: Text(col >= 0 ? 'Player ${col + 1}' : 'Spectator'),
         trailing: Icon(Icons.circle, size: 12, color: on || p['bot'] == true ? kGreen : Colors.grey),
@@ -273,7 +273,7 @@ class _RSState extends State<RoomScreen> with SingleTickerProviderStateMixin {
     return Padding(
       padding: const EdgeInsets.all(10),
       child: Row(children: [
-        TimerRing(active: g['phase'] != 'END', start: g['turnStart'] as num, deadline: g['deadline'] as num, now: room.now, child: av((p['avatar'] as num?)?.toInt() ?? 0, 46, ring: kColors[col])),
+        TimerRing(active: g['phase'] != 'END', start: g['turnStart'] as num, deadline: g['deadline'] as num, now: room.now, child: av(p['photo'] as String?, '${p['name'] ?? ''}', 46, ring: kColors[col])),
         const SizedBox(width: 10),
         Expanded(child: Text(g['phase'] == 'END' ? '🏆 ${mp(room.players[g['winner']])['name']} jeet gaya!' : myTurn ? (g['phase'] == 'ROLL' ? 'Tumhari baari — dice dabao! 🎲' : 'Goti chuno 👆') : '${p['name']} ki baari…', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
         DiceView(face: rolling ? (DateTime.now().millisecond ~/ 90) % 6 + 1 : room.lastDice, rolling: rolling, glow: canRoll, color: kColors[col], onTap: canRoll ? () => _act('rollDice') : null),
@@ -312,7 +312,7 @@ class _RSState extends State<RoomScreen> with SingleTickerProviderStateMixin {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(color: turn ? Colors.white24 : Colors.white10, borderRadius: BorderRadius.circular(24), border: Border.all(color: turn ? kGold : Colors.transparent)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        SpeakingAvatar(uid: uid, speaking: room.voice.speaking, child: av((p['avatar'] as num?)?.toInt() ?? 0, 30, ring: col >= 0 ? kColors[col] : null)),
+        SpeakingAvatar(uid: uid, speaking: room.voice.speaking, child: av(p['photo'] as String?, '${p['name'] ?? ''}', 30, ring: col >= 0 ? kColors[col] : null)),
         const SizedBox(width: 6),
         Text('${p['name']}', style: const TextStyle(fontSize: 13)),
         if (p['hostMuted'] == true) const Icon(Icons.mic_off, size: 14, color: Colors.redAccent),
@@ -375,7 +375,7 @@ class _RSState extends State<RoomScreen> with SingleTickerProviderStateMixin {
           if (uid.isEmpty)
             Icon(locked ? Icons.lock : Icons.event_seat_outlined, size: 34, color: locked ? Colors.redAccent : kMuted)
           else
-            SpeakingAvatar(uid: aUid, speaking: room.voice.speaking, child: av((p['avatar'] as num?)?.toInt() ?? 0, 36)),
+            SpeakingAvatar(uid: aUid, speaking: room.voice.speaking, child: av(p['photo'] as String?, '${p['name'] ?? ''}', 36)),
           const SizedBox(height: 3),
           Text(uid.isEmpty ? (locked ? 'Locked' : 'Seat ${i + 1}') : '${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
           if (uid.isNotEmpty && (s['selfMuted'] == true || p['hostMuted'] == true)) const Icon(Icons.mic_off, size: 13, color: Colors.redAccent),
@@ -425,7 +425,7 @@ class _RSState extends State<RoomScreen> with SingleTickerProviderStateMixin {
               itemCount: msgs.length,
               itemBuilder: (_, i) {
                 final m = mp(msgs[i].value);
-                return Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text('${kAvatars[((m['avatar'] as num?)?.toInt() ?? 0) % kAvatars.length]} ${m['name']}: ${m['text']}', style: const TextStyle(fontSize: 13)));
+                return Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text('${m['name']}: ${m['text']}', style: const TextStyle(fontSize: 13)));
               },
             ),
           ),

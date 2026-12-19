@@ -15,21 +15,23 @@ class VoiceService {
   Map<int, bool> _allowed = {};
   bool _talk = false, _joined = false;
   int myUid = 0;
-  String _room = '';
   Timer? _t;
   void _log(String m) => debugPrint('AGORA $m');
   void _stat() {
     if (_joined) status.value = '🎙 live · ${_remote.length} online';
   }
 
-  Future<String> _token() async {
-    final r = await fns.httpsCallable('getVoiceToken').call({'roomId': _room});
-    myUid = (r.data['agoraUid'] as num).toInt();
-    return r.data['token'] as String;
-  }
+  // Cloud Functions nahi hain: Agora App ID set ho to bina token join
+  // (Agora project mein App Certificate band / testing mode rakho),
+  // warna voice chup chaap band rahegi, error nahi ayega.
+  String get _token => '';
 
-  Future<void> join(String roomId) async {
-    _room = roomId;
+  Future<void> join(String roomId, {int agoraUid = 0}) async {
+    myUid = agoraUid;
+    if (kAgoraAppId == 'YOUR_AGORA_APP_ID' || kAgoraAppId.isEmpty) {
+      status.value = '🎙 voice setup baqi hai';
+      return;
+    }
     final st = await Permission.microphone.request();
     if (!st.isGranted) {
       status.value = '🎙 mic permission denied';
@@ -37,7 +39,7 @@ class VoiceService {
       return;
     }
     try {
-      final token = await _token();
+      final token = _token;
       final e = _e = createAgoraRtcEngine();
       await e.initialize(RtcEngineContext(appId: kAgoraAppId, channelProfile: ChannelProfileType.channelProfileCommunication, audioScenario: AudioScenarioType.audioScenarioChatroom));
       e.registerEventHandler(RtcEngineEventHandler(
@@ -66,7 +68,7 @@ class VoiceService {
           _remote.remove(uid);
           _stat();
         },
-        onTokenPrivilegeWillExpire: (c, t) async => e.renewToken(await _token()),
+        onTokenPrivilegeWillExpire: (c, t) async {},
         onAudioVolumeIndication: (c, sp, n, total) {
           final now = DateTime.now().millisecondsSinceEpoch;
           for (final s in sp) {
