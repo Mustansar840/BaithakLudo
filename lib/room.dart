@@ -1,4 +1,8 @@
-// lib/room.dart - room controller: realtime state, host engine, presence, voice sync
+// lib/room.dart - RoomState: realtime room state, presence, events, voice sync
+// NOTE: Claude chat ka room.dart (RoomController) room_screen.dart ke
+// RoomState API se match nahi karta tha, is liye RoomState yahan
+// functions/index.js ke data model (meta/players/seats/presence/game/
+// events/chat) ke mutabiq implement kiya gaya hai.
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -6,113 +10,144 @@ import 'package:flutter/foundation.dart';
 import 'core.dart';
 import 'voice.dart';
 
-class RoomController extends ChangeNotifier {
-  final String roomId;
+class RoomState extends ChangeNotifier {
+  final String rid;
   late final String me = FirebaseAuth.instance.currentUser!.uid;
   final VoiceService voice = VoiceService();
-  final ValueNotifier<Map<String, List<int>>> shown = ValueNotifier({});
-  Map st = {};
-  int offset = 0;
-  bool animating = false;
+  Map meta = {}, players = {}, seats = {}, presence = {}, chat = {};
+  Map? game;
+  Map<String, List<int>> shown = {};
+  final List<Map> pending = [];
+  int processed = 0;
+  bool busy = false, animating = false, loaded = false, gone = false;
+  int _offset = 0;
   bool _disposed = false;
-  String? _lastRollKey;
   final _subs = <StreamSubscription>[];
-  Timer? _hostTick, _beat;
-  DateTime _seen = DateTime.now();
-  bool get isHost => st['hostId'] == me;
-  Map get players => mp(st['players']);
-  int now() => DateTime.now().millisecondsSinceEpoch + offset;
-  DatabaseReference get _r => FirebaseDatabase.instance.ref('rooms/$roomId');
+  Timer? _beat;
+  RoomState(this.rid);
+  DatabaseReference get _r => FirebaseDatabase.instance.ref('rooms/$rid');
+  bool get isHost => meta['hostUid'] == me;
+  bool get fast => meta['mode'] == 'fast';
+  int get gseq => (game?['seq'] as num?)?.toInt() ?? 0;
+  int get lastDice {
+    final d = (game?['dice'] as num?)?.toInt() ?? 0;
+    return d >= 1 && d <= 6 ? d : 1;
+  }
 
-  RoomController(this.roomId);
+  int get mySeat {
+    for (var i = 0; i < 8; i++) {
+      if (mp(seats['s$i'])['uid'] == me) return i;
+    }
+    return -1;
+  }
+
+  int now() => DateTime.now().millisecondsSinceEpoch + _offset;
 
   Future<void> init() async {
-    _subs.add(FirebaseDatabase.instance.ref('.info/serverTimeOffset').onValue.listen((e) => offset = (e.snapshot.value as num?)?.toInt() ?? 0));
+    _subs.add(FirebaseDatabase.instance.ref('.info/serverTimeOffset').onValue.listen((e) => _offset = (e.snapshot.value as num?)?.toInt() ?? 0));
     _subs.add(_r.onValue.listen(_on, onError: (e) => debugPrint('ROOM $e')));
     _presence();
-    _beat = Timer.periodic(const Duration(seconds: 8), (_) => _presence());
-    voice.join(roomId);
+    _beat = Timer.periodic(const Duration(seconds: 20), (_) => _presence());
+    voice.join(rid);
   }
 
   void _presence() {
-    final ref = _r.child('players/$me/online');
-    ref.onDisconnect().set(false);
-    ref.set(true);
+    if (_disposed) return;
+    final ref = _r.child('presence/$me');
+    ref.onDisconnect().update({'online': false, 'ts': ServerValue.timestamp});
+    ref.update({'online': true, 'ts': ServerValue.timestamp});
   }
 
   void _on(DatabaseEvent e) {
     if (_disposed) return;
-    _seen = DateTime.now();
     final v = e.snapshot.value;
-    st = v is Map ? v : {};
+    loaded = true;
+    if (v is! Map || v['meta'] == null) {
+      gone = true;
+      notifyListeners();
+      return;
+    }
+    meta = mp(v['meta']);
+    players = mp(v['players']);
+    seats = mp(v['seats']);
+    presence = mp(v['presence']);
+    chat = mp(v['chat']);
+    game = v['game'] is Map ? mp(v['game']) : null;
+    if (gseq < processed) {
+      processed = 0;
+      pending.clear();
+    }
+    final evs = mp(v['events']);
+    final keys = evs.keys.map((k) => '$k').toList()..sort();
+    for (final k in keys) {
+      final seq = int.tryParse(k) ?? 0;
+      if (seq > processed && !pending.any((p) => p['_s'] == seq)) {
+        pending.add({...mp(evs[k]), '_s': seq});
+      }
+    }
+    pending.sort((a, b) => (a['_s'] as int).compareTo(b['_s'] as int));
+    if (pending.isEmpty && !animating && game != null) shown = pawnsOf(game!['pawns']);
     _syncVoice();
-    if (!animating) _snap();
-    if (isHost) _arm();
     notifyListeners();
   }
 
-  void _snap() {
-    final m = <String, List<int>>{};
-    players.forEach((k, v) => m['$k'] = pawnsOf(v));
-    shown.value = m;
-  }
-
-  void snapNow() => _snap();
   void _syncVoice() {
-    final m = <int, bool>{};
-    players.forEach((k, v) {
-      final p = mp(v);
-      final uid = (p['agoraUid'] as num?)?.toInt();
-      if (uid != null) m[uid] = pad(p, 'talk') == true && pad(p, 'online') == true && pad(p, 'muted') != true;
+    final allowed = <int, bool>{};
+    seats.forEach((k, v) {
+      final s = mp(v);
+      final uid = s['uid'] as String?;
+      if (uid == null || uid.isEmpty) return;
+      final p = mp(players[uid]);
+      final aUid = (p['agoraUid'] as num?)?.toInt();
+      if (aUid == null) return;
+      allowed[aUid] = s['selfMuted'] != true && p['hostMuted'] != true && mp(presence[uid])['online'] == true;
     });
-    voice.applyAllowed(m);
+    voice.applyAllowed(allowed);
+    final mine = mySeat;
+    final selfMuted = mine >= 0 && mp(seats['s$mine'])['selfMuted'] == true;
+    final hostMuted = mp(players[me])['hostMuted'] == true;
+    voice.setTalk(mine >= 0 && !selfMuted && !hostMuted);
   }
 
-  void _arm() {
-    _hostTick?.cancel();
-    _hostTick = Timer.periodic(const Duration(milliseconds: 300), (_) => _engine());
+  Future<dynamic> call(String name, [Map<String, dynamic> data = const {}]) async {
+    final r = await fns.httpsCallable(name).call({'roomId': rid, ...data});
+    return r.data;
   }
 
-  Future<void> _engine() async {
-    if (_disposed || !isHost) return;
+  Future<void> send(String text) async {
+    final p = mp(players[me]);
+    await _r.child('chat').push().set({
+      'uid': me,
+      'name': p['name'] ?? 'Player',
+      'avatar': p['avatar'] ?? 0,
+      'text': text.length > 200 ? text.substring(0, 200) : text,
+      'ts': ServerValue.timestamp,
+    });
+  }
+
+  Future<void> setSelfMuted(bool v) async {
+    final mine = mySeat;
+    if (mine < 0) return;
+    await _r.child('seats/s$mine/selfMuted').set(v);
+    await voice.setTalk(!v);
+  }
+
+  Future<void> leave() async {
+    _beat?.cancel();
     try {
-      if (st['status'] != 'playing') return;
-      final t = mp(st['turn']);
-      if (t['player'] == null) return;
-      final deadline = (t['deadline'] as num?)?.toInt();
-      if (deadline == null || now() < deadline) return;
-      await fns.httpsCallable('resolveTurn').call({'roomId': roomId});
+      await _r.child('presence/$me').update({'online': false, 'ts': ServerValue.timestamp});
     } catch (_) {}
+    await voice.dispose();
   }
 
-  Future<void> act(String name, [Map<String, dynamic> data = const {}]) async {
-    try {
-      await fns.httpsCallable(name).call({'roomId': roomId, ...data});
-    } catch (e) {
-      debugPrint('ACT $name $e');
-      rethrow;
-    }
-  }
-
-  String? takeRoll(Map t) {
-    final k = '${t['player']}|${t['dice']}|${t['turnStart']}';
-    if (k == _lastRollKey) return null;
-    _lastRollKey = k;
-    return k;
-  }
-
-  bool get stale => DateTime.now().difference(_seen).inSeconds > 20;
   @override
   void dispose() {
     _disposed = true;
     for (final s in _subs) {
       s.cancel();
     }
-    _hostTick?.cancel();
     _beat?.cancel();
-    _r.child('players/$me/online').set(false);
     voice.dispose();
-    shown.dispose();
     super.dispose();
   }
 }
