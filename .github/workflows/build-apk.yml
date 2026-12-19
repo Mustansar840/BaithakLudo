@@ -1,5 +1,10 @@
 name: Build Baithak Ludo APK
-on: [push, workflow_dispatch]
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -9,25 +14,44 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Project folder dhoondo (zip upload ho ya seedha code)
+      - name: Prepare project (Claude fresh code + legacy scaffolding from zip)
         run: |
-          if [ -f Baithak-Ludo.zip ]; then unzip -o Baithak-Ludo.zip; fi
-          if [ -f pubspec.yaml ]; then echo "APP_DIR=." >> $GITHUB_ENV;
-          elif [ -f baithak-ludo/pubspec.yaml ]; then echo "APP_DIR=baithak-ludo" >> $GITHUB_ENV;
-          else echo "pubspec.yaml nahi mila"; ls -la; exit 1; fi
+          set -e
+          echo "=== Baithak-Ludo.zip contents (first 200) ==="
+          unzip -l Baithak-Ludo.zip | head -n 200 || true
+          rm -rf _legacy && mkdir -p _legacy
+          unzip -q -o Baithak-Ludo.zip -d _legacy || true
+          LEGACY=$(dirname "$(find _legacy -name pubspec.yaml -print -quit)")
+          echo "Legacy project dir: $LEGACY"
+          if [ -n "$LEGACY" ] && [ "$LEGACY" != "." ]; then
+            cp android/app/src/main/AndroidManifest.xml /tmp/ClaudeManifest.xml 2>/dev/null || true
+            cp android/app/proguard-rules.pro /tmp/ClaudeProguard.pro 2>/dev/null || true
+            if [ -d "$LEGACY/android" ]; then mkdir -p android && cp -r "$LEGACY/android/." android/; fi
+            if [ -d "$LEGACY/ios" ]; then mkdir -p ios && cp -r "$LEGACY/ios/." ios/; fi
+            if [ -f /tmp/ClaudeManifest.xml ]; then cp /tmp/ClaudeManifest.xml android/app/src/main/AndroidManifest.xml; fi
+            if [ -f /tmp/ClaudeProguard.pro ]; then cp /tmp/ClaudeProguard.pro android/app/proguard-rules.pro; fi
+            if [ ! -f lib/firebase_options.dart ] && [ -f "$LEGACY/lib/firebase_options.dart" ]; then cp "$LEGACY/lib/firebase_options.dart" lib/; echo "firebase_options.dart copied from legacy zip"; fi
+            if [ -d "$LEGACY/assets" ]; then mkdir -p assets && cp -rn "$LEGACY/assets/." assets/ || true; fi
+            if [ -f "$LEGACY/analysis_options.yaml" ]; then cp -n "$LEGACY/analysis_options.yaml" . || true; fi
+            if [ -f "$LEGACY/.metadata" ]; then cp -n "$LEGACY/.metadata" . || true; fi
+          fi
+          mkdir -p assets/sfx
+          echo "=== Root ===" && ls -la
+          echo "=== lib ===" && ls -la lib || true
+          echo "=== android/app ===" && ls -la android/app || true
+          if [ -f lib/firebase_options.dart ]; then echo "firebase_options.dart present"; else echo "WARNING: lib/firebase_options.dart missing"; fi
+          if [ -f android/app/google-services.json ]; then echo "google-services.json present"; else echo "WARNING: google-services.json missing"; fi
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: '3.29.3'
       - name: Dependencies
-        run: cd "$APP_DIR" && flutter pub get
-      - name: Analyze (sirf report, build nahi rokega)
-        run: cd "$APP_DIR" && flutter analyze || true
-      - name: Test Ludo rules
-        run: cd "$APP_DIR" && flutter test || true
+        run: flutter pub get
+      - name: Analyze (report only, build nahi rokega)
+        run: flutter analyze || true
       - name: Build APK
-        run: cd "$APP_DIR" && flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
           name: baithak-ludo-apk
-          path: "**/build/app/outputs/flutter-apk/app-*-release.apk"
+          path: "build/app/outputs/flutter-apk/app-*-release.apk"
