@@ -1,10 +1,10 @@
 # Legacy zip ke android scaffolding mein Kotlin plugin purana hai;
 # fresh dependencies (package_info_plus) us par internal compiler error deti hain.
-# CI mein Kotlin plugin 2.0.21 par bump karo + minSdk 23 set karo.
+# CI Kotlin 2.2.0 bump + minSdk 23.
 import os
 import re
 
-KOTLIN = '2.0.21'
+KOTLIN = '2.2.0'
 
 for path in ['android/settings.gradle', 'android/settings.gradle.kts',
              'android/build.gradle', 'android/build.gradle.kts']:
