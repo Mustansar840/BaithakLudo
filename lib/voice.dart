@@ -81,7 +81,7 @@ class VoiceService {
       await e.adjustRecordingSignalVolume(100);
       await e.adjustPlaybackSignalVolume(100);
       await e.enableAudioVolumeIndication(interval: 200, smooth: 3, reportVad: true);
-      await e.joinChannel(token: token, channelId: roomId, uid: myUid, options: const ChannelMediaOptions(channelProfile: ChannelProfileType.channelProfileCommunication, clientRoleType: ClientRoleType.clientRoleBroadcaster, publishMicrophoneTrack: true, autoSubscribeAudio: true));
+      await e.joinChannel(token: token, channelId: roomId, uid: myUid, options: ChannelMediaOptions(channelProfile: ChannelProfileType.channelProfileCommunication, clientRoleType: ClientRoleType.clientRoleBroadcaster, publishMicrophoneTrack: true, autoSubscribeAudio: true));
       _t = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
     } catch (err) {
       status.value = '🎙 $err';

@@ -11,10 +11,27 @@ import 'room_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  if (FirebaseAuth.instance.currentUser == null) await FirebaseAuth.instance.signInAnonymously();
-  await Sfx.init();
+  // Screen pehle kholo — init fail/hang ho to white screen nahi, wajah dikhegi.
   runApp(const BaithakApp());
+}
+
+Future<String?> _initApp() async {
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)
+        .timeout(const Duration(seconds: 15));
+  } catch (e) {
+    // duplicate-app matlab native config se pehle hi init hai — app chal sakti hai.
+    if (!'$e'.contains('duplicate-app')) return 'Firebase start nahi hua: $e';
+  }
+  try {
+    if (FirebaseAuth.instance.currentUser == null) {
+      await FirebaseAuth.instance.signInAnonymously().timeout(const Duration(seconds: 15));
+    }
+  } catch (e) {
+    return 'Login nahi hua, internet check karke dobara try karo: $e';
+  }
+  try { await Sfx.init(); } catch (_) {}
+  return null;
 }
 
 class BaithakApp extends StatelessWidget {
@@ -24,7 +41,43 @@ class BaithakApp extends StatelessWidget {
         title: 'Baithak Ludo',
         debugShowCheckedModeBanner: false,
         theme: ThemeData.dark(useMaterial3: true).copyWith(colorScheme: ColorScheme.fromSeed(seedColor: kGold, brightness: Brightness.dark), scaffoldBackgroundColor: kBg1),
-        home: const Home(),
+        home: const _Gate(),
+      );
+}
+
+class _Gate extends StatefulWidget {
+  const _Gate();
+  @override
+  State<_Gate> createState() => _GateState();
+}
+
+class _GateState extends State<_Gate> {
+  late Future<String?> _f;
+  @override
+  void initState() { super.initState(); _f = _initApp(); }
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String?>(
+        future: _f,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('🎲 Baithak Ludo', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: kGold)),
+              SizedBox(height: 20),
+              CircularProgressIndicator(),
+            ])));
+          }
+          final err = snap.data;
+          if (err != null) {
+            return Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+              const SizedBox(height: 12),
+              Text(err, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: () => setState(() => _f = _initApp()), child: const Text('Dobara try karo')),
+            ]))));
+          }
+          return const Home();
+        },
       );
 }
 
@@ -50,7 +103,8 @@ class _HomeState extends State<Home> {
     avatar = sp.getInt('avatar') ?? 0;
     if (mounted) setState(() {});
     try {
-      final uid = FirebaseAuth.instance.currentUser!.uid;
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
       final d = await FirebaseFirestore.instance.doc('users/$uid').get();
       played = (d.data()?['played'] as num?)?.toInt() ?? 0;
       wins = (d.data()?['wins'] as num?)?.toInt() ?? 0;
